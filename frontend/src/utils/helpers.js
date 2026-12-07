@@ -84,10 +84,18 @@ export function extractFieldErrors(errorResponse) {
 }
 
 export function getApiErrorMessage(errorResponse, fallback = "Something went wrong.") {
+  const status = errorResponse?.response?.status;
   const data = errorResponse?.response?.data;
 
-  if (typeof data === "string" && data.trim()) {
-    return data;
+  if (typeof data === "string") {
+    const trimmed = data.trim();
+    if (trimmed && !trimmed.startsWith("<")) {
+      return trimmed;
+    }
+    if (status >= 500) {
+      return "Server error. Please try again shortly.";
+    }
+    return fallback;
   }
 
   if (data && typeof data === "object") {
@@ -103,6 +111,10 @@ export function getApiErrorMessage(errorResponse, fallback = "Something went wro
     if (parts.length > 0) {
       return parts.join(" ");
     }
+  }
+
+  if (status >= 500) {
+    return "Server error. Please try again shortly.";
   }
 
   return fallback;
