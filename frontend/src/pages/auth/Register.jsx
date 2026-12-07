@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
-import { useAuth } from "../../context/authContext";
+import { useAuth } from "../../context/useAuth";
 import AuthLayout from "../../layouts/AuthLayout";
 import { registerUser } from "../../services/authService";
 import { extractFieldErrors, getApiErrorMessage } from "../../utils/helpers";

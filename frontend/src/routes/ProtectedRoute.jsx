@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 
-import { useAuth } from "../context/authContext";
+import { useAuth } from "../context/useAuth";
 
 function ProtectedRoute({ children, role }) {
   const { user, loading } = useAuth();

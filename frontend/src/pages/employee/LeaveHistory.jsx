@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import AppHeader from "../../components/AppHeader";
@@ -18,6 +18,7 @@ function LeaveHistory() {
   const [error, setError] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [page, setPage] = useState(1);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [pagination, setPagination] = useState({
     count: 0,
@@ -25,39 +26,53 @@ function LeaveHistory() {
     hasPrevious: false,
   });
 
-  const loadLeaves = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const params = { page, ordering: "-created_at" };
-      if (filterStatus !== "ALL") {
-        params.status = filterStatus;
-      }
-
-      const data = await getLeaves(params);
-      setLeaves(data.results || []);
-      setPagination({
-        count: data.count || 0,
-        hasNext: Boolean(data.next),
-        hasPrevious: Boolean(data.previous),
-      });
-    } catch (errorResponse) {
-      setError(
-        getApiErrorMessage(errorResponse, "Unable to load leave history.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, filterStatus]);
-
   useEffect(() => {
-    loadLeaves();
-  }, [loadLeaves]);
+    let active = true;
+
+    const params = { page, ordering: "-created_at" };
+    if (filterStatus !== "ALL") {
+      params.status = filterStatus;
+    }
+
+    getLeaves(params)
+      .then((data) => {
+        if (!active) return;
+        setLeaves(data.results || []);
+        setPagination({
+          count: data.count || 0,
+          hasNext: Boolean(data.next),
+          hasPrevious: Boolean(data.previous),
+        });
+        setError("");
+      })
+      .catch((errorResponse) => {
+        if (!active) return;
+        setError(
+          getApiErrorMessage(errorResponse, "Unable to load leave history.")
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [page, filterStatus, reloadTick]);
 
   const handleFilterChange = (event) => {
+    setLoading(true);
+    setError("");
     setFilterStatus(event.target.value);
     setPage(1);
+    setConfirmCancelId(null);
+  };
+
+  const handlePageChange = (nextPage) => {
+    setLoading(true);
+    setError("");
+    setPage(nextPage);
     setConfirmCancelId(null);
   };
 
@@ -67,7 +82,8 @@ function LeaveHistory() {
       setError("");
       await cancelLeave(leaveId);
       setConfirmCancelId(null);
-      await loadLeaves();
+      setLoading(true);
+      setReloadTick((tick) => tick + 1);
     } catch (errorResponse) {
       setError(
         getApiErrorMessage(
@@ -227,14 +243,14 @@ function LeaveHistory() {
                   <button
                     type="button"
                     disabled={!pagination.hasPrevious}
-                    onClick={() => setPage((current) => current - 1)}
+                    onClick={() => handlePageChange(page - 1)}
                   >
                     Previous
                   </button>
                   <button
                     type="button"
                     disabled={!pagination.hasNext}
-                    onClick={() => setPage((current) => current + 1)}
+                    onClick={() => handlePageChange(page + 1)}
                   >
                     Next
                   </button>

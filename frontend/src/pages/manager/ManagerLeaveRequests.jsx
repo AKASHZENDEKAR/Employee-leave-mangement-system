@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import AppHeader from "../../components/AppHeader";
@@ -34,6 +34,7 @@ function ManagerLeaveRequests() {
   );
 
   const [page, setPage] = useState(1);
+  const [reloadTick, setReloadTick] = useState(0);
   const [pagination, setPagination] = useState({
     count: 0,
     hasNext: false,
@@ -48,54 +49,76 @@ function ManagerLeaveRequests() {
   const [reviewComment, setReviewComment] = useState("");
   const [reviewError, setReviewError] = useState("");
 
-  const loadLeaves = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const params = { page, ordering: "-created_at" };
-      if (appliedSearch) {
-        params.search = appliedSearch;
-      }
-      if (statusFilter !== "ALL") {
-        params.status = statusFilter;
-      }
-
-      const data = await getAllLeaves(params);
-      setLeaves(data.results || []);
-      setPagination({
-        count: data.count || 0,
-        hasNext: Boolean(data.next),
-        hasPrevious: Boolean(data.previous),
-      });
-    } catch (errorResponse) {
-      setError(
-        getApiErrorMessage(errorResponse, "Unable to load leave requests.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, appliedSearch, statusFilter]);
-
   useEffect(() => {
-    loadLeaves();
-  }, [loadLeaves]);
+    let active = true;
+
+    const params = { page, ordering: "-created_at" };
+    if (appliedSearch) {
+      params.search = appliedSearch;
+    }
+    if (statusFilter !== "ALL") {
+      params.status = statusFilter;
+    }
+
+    getAllLeaves(params)
+      .then((data) => {
+        if (!active) return;
+        setLeaves(data.results || []);
+        setPagination({
+          count: data.count || 0,
+          hasNext: Boolean(data.next),
+          hasPrevious: Boolean(data.previous),
+        });
+        setError("");
+      })
+      .catch((errorResponse) => {
+        if (!active) return;
+        setError(
+          getApiErrorMessage(errorResponse, "Unable to load leave requests.")
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [page, appliedSearch, statusFilter, reloadTick]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
-    setPage(1);
-    setAppliedSearch(searchInput.trim());
+    const trimmed = searchInput.trim();
+    if (trimmed !== appliedSearch || page !== 1) {
+      setLoading(true);
+      setError("");
+      setPage(1);
+      setAppliedSearch(trimmed);
+    }
   };
 
   const handleClearSearch = () => {
     setSearchInput("");
-    setAppliedSearch("");
-    setPage(1);
+    if (appliedSearch || page !== 1) {
+      setLoading(true);
+      setError("");
+      setAppliedSearch("");
+      setPage(1);
+    }
   };
 
   const handleStatusChange = (event) => {
+    setLoading(true);
+    setError("");
     setStatusFilter(event.target.value);
     setPage(1);
+  };
+
+  const handlePageChange = (nextPage) => {
+    setLoading(true);
+    setError("");
+    setPage(nextPage);
   };
 
   const openReviewModal = (leave, mode) => {
@@ -136,7 +159,8 @@ function ManagerLeaveRequests() {
 
       setReviewModal(null);
       setReviewComment("");
-      await loadLeaves();
+      setLoading(true);
+      setReloadTick((tick) => tick + 1);
     } catch (errorResponse) {
       setReviewError(
         getApiErrorMessage(
@@ -283,7 +307,7 @@ function ManagerLeaveRequests() {
               <button
                 type="button"
                 disabled={!pagination.hasPrevious}
-                onClick={() => setPage((current) => current - 1)}
+                onClick={() => handlePageChange(page - 1)}
               >
                 Previous
               </button>
@@ -295,7 +319,7 @@ function ManagerLeaveRequests() {
               <button
                 type="button"
                 disabled={!pagination.hasNext}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => handlePageChange(page + 1)}
               >
                 Next
               </button>

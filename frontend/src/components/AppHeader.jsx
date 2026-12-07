@@ -1,6 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
 
-import { useAuth } from "../context/authContext";
+import { useAuth } from "../context/useAuth";
 import { getUserDisplayName, getUserInitial } from "../utils/helpers";
 import LogoutButton from "./LogoutButton";
 import "./AppHeader.css";

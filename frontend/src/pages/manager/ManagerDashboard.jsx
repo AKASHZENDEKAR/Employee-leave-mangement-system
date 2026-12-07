@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import AppHeader from "../../components/AppHeader";
-import { useAuth } from "../../context/authContext";
+import { useAuth } from "../../context/useAuth";
 import {
   getAllLeaves,
   getManagerDashboard,

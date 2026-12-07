@@ -11,7 +11,7 @@ import {
   loginUser,
   logoutUser,
 } from "../services/authService";
-import { AuthContext } from "./authContext";
+import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
