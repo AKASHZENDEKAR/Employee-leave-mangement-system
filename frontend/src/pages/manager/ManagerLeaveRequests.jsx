@@ -1,64 +1,95 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
+import AppHeader from "../../components/AppHeader";
 import {
   approveLeave,
   getAllLeaves,
   rejectLeave,
 } from "../../services/managerService";
-
+import {
+  formatDate,
+  getApiErrorMessage,
+  getStatusBadgeClass,
+} from "../../utils/helpers";
 import "./ManagerLeaveRequests.css";
 
+const VALID_STATUSES = new Set([
+  "ALL",
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "CANCELLED",
+]);
+
 function ManagerLeaveRequests() {
+  const [searchParams] = useSearchParams();
+  const initialStatus = (searchParams.get("status") || "ALL").toUpperCase();
+
   const [leaves, setLeaves] = useState([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState(
+    VALID_STATUSES.has(initialStatus) ? initialStatus : "ALL"
+  );
 
   const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
+  const [pagination, setPagination] = useState({
+    count: 0,
+    hasNext: false,
+    hasPrevious: false,
+  });
 
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [reviewModal, setReviewModal] = useState(null);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewError, setReviewError] = useState("");
 
   const loadLeaves = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const params = {
-        page,
-        ordering: "-created_at",
-      };
-
-      if (search.trim()) {
-        params.search = search.trim();
+      const params = { page, ordering: "-created_at" };
+      if (appliedSearch) {
+        params.search = appliedSearch;
       }
-
       if (statusFilter !== "ALL") {
         params.status = statusFilter;
       }
 
       const data = await getAllLeaves(params);
-
       setLeaves(data.results || []);
-      setTotalCount(data.count || 0);
+      setPagination({
+        count: data.count || 0,
+        hasNext: Boolean(data.next),
+        hasPrevious: Boolean(data.previous),
+      });
     } catch (errorResponse) {
       setError(
-        errorResponse.response?.data?.detail ||
-          "Unable to load leave requests."
+        getApiErrorMessage(errorResponse, "Unable to load leave requests.")
       );
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [page, appliedSearch, statusFilter]);
 
   useEffect(() => {
     loadLeaves();
   }, [loadLeaves]);
 
-  const handleSearch = (event) => {
+  const handleSearchSubmit = (event) => {
     event.preventDefault();
+    setPage(1);
+    setAppliedSearch(searchInput.trim());
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setAppliedSearch("");
     setPage(1);
   };
 
@@ -67,309 +98,298 @@ function ManagerLeaveRequests() {
     setPage(1);
   };
 
-  const handleApprove = async (leave) => {
-    const comment = window.prompt(
-      "Manager comment (optional):",
-      ""
-    );
-
-    if (comment === null) {
-      return;
-    }
-
-    try {
-      setActionLoading(leave.id);
-      setError("");
-
-      await approveLeave(leave.id, comment.trim());
-
-      await loadLeaves();
-    } catch (errorResponse) {
-      setError(
-        errorResponse.response?.data?.detail ||
-          "Unable to approve this leave request."
-      );
-    } finally {
-      setActionLoading(null);
-    }
+  const openReviewModal = (leave, mode) => {
+    setReviewModal({ leave, mode });
+    setReviewComment("");
+    setReviewError("");
   };
 
-  const handleReject = async (leave) => {
-    const comment = window.prompt(
-      "Enter rejection reason:",
-      ""
-    );
+  const closeReviewModal = () => {
+    if (actionLoading) return;
+    setReviewModal(null);
+    setReviewComment("");
+    setReviewError("");
+  };
 
-    if (comment === null) {
-      return;
-    }
+  const handleReviewSubmit = async (event) => {
+    event.preventDefault();
+    if (!reviewModal) return;
 
-    if (!comment.trim()) {
-      setError(
+    const trimmedComment = reviewComment.trim();
+    if (reviewModal.mode === "REJECT" && !trimmedComment) {
+      setReviewError(
         "A manager comment is required when rejecting a leave request."
       );
       return;
     }
 
     try {
-      setActionLoading(leave.id);
+      setActionLoading(true);
+      setReviewError("");
       setError("");
 
-      await rejectLeave(leave.id, comment.trim());
+      if (reviewModal.mode === "APPROVE") {
+        await approveLeave(reviewModal.leave.id, trimmedComment);
+      } else {
+        await rejectLeave(reviewModal.leave.id, trimmedComment);
+      }
 
+      setReviewModal(null);
+      setReviewComment("");
       await loadLeaves();
     } catch (errorResponse) {
-      setError(
-        errorResponse.response?.data?.detail ||
-          "Unable to reject this leave request."
+      setReviewError(
+        getApiErrorMessage(
+          errorResponse,
+          reviewModal.mode === "APPROVE"
+            ? "Unable to approve this leave request."
+            : "Unable to reject this leave request."
+        )
       );
     } finally {
-      setActionLoading(null);
+      setActionLoading(false);
     }
   };
 
-  const formatDate = (dateValue) => {
-    if (!dateValue) {
-      return "-";
-    }
-
-    return new Date(
-      `${dateValue}T00:00:00`
-    ).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const getStatusClass = (status) => {
-    switch (status) {
-      case "APPROVED":
-        return "status-badge status-approved";
-
-      case "REJECTED":
-        return "status-badge status-rejected";
-
-      case "CANCELLED":
-        return "status-badge status-cancelled";
-
-      default:
-        return "status-badge status-pending";
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(pagination.count / 10));
 
   return (
-    <div className="manager-requests-page">
-      <div className="manager-requests-container">
+    <div className="manager-requests-shell">
+      <AppHeader />
 
-        <div className="manager-requests-header">
-          <div>
-            <Link
-              to="/manager/dashboard"
-              className="back-link"
-            >
-              Back to Dashboard
+      <div className="manager-requests-page">
+        <div className="manager-requests-container">
+          <div className="manager-requests-header">
+            <Link to="/manager/dashboard" className="back-link">
+              ← Back to Dashboard
             </Link>
-
             <h1>Leave Requests</h1>
-
-            <p>
-              Review and manage employee leave requests.
-            </p>
-          </div>
-        </div>
-
-        <div className="manager-filters">
-
-          <form
-            className="search-form"
-            onSubmit={handleSearch}
-          >
-            <input
-              type="text"
-              placeholder="Search employee..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
-            />
-
-            <button type="submit">
-              Search
-            </button>
-          </form>
-
-          <div className="status-filter">
-            <label htmlFor="status-filter">
-              Status
-            </label>
-
-            <select
-              id="status-filter"
-              value={statusFilter}
-              onChange={handleStatusChange}
-            >
-              <option value="ALL">All</option>
-              <option value="PENDING">Pending</option>
-              <option value="APPROVED">Approved</option>
-              <option value="REJECTED">Rejected</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
+            <p>Review and manage employee leave requests.</p>
           </div>
 
-        </div>
+          <div className="manager-filters">
+            <form className="search-form" onSubmit={handleSearchSubmit}>
+              <input
+                type="text"
+                placeholder="Search by employee name, email, or reason..."
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+              />
+              <button type="submit">Search</button>
+              {(searchInput || appliedSearch) && (
+                <button
+                  type="button"
+                  className="clear-search-button"
+                  onClick={handleClearSearch}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
 
-        {error && (
-          <div className="manager-request-error">
-            {error}
+            <div className="status-filter">
+              <label htmlFor="status-filter">Status</label>
+              <select
+                id="status-filter"
+                value={statusFilter}
+                onChange={handleStatusChange}
+              >
+                <option value="ALL">All</option>
+                <option value="PENDING">Pending</option>
+                <option value="APPROVED">Approved</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </div>
           </div>
-        )}
 
-        {loading ? (
-          <div className="manager-request-state">
-            Loading leave requests...
-          </div>
-        ) : leaves.length === 0 ? (
-          <div className="manager-request-state">
-            <h2>No requests found</h2>
+          {error && <div className="manager-request-error">{error}</div>}
 
-            <p>
-              No leave requests match the selected filters.
-            </p>
-          </div>
-        ) : (
-          <div className="manager-table-wrapper">
-            <table className="manager-table">
-              <thead>
-                <tr>
-                  <th>Employee</th>
-                  <th>Type</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Days</th>
-                  <th>Reason</th>
-                  <th>Status</th>
-                  <th>Manager Comment</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {leaves.map((leave) => (
-                  <tr key={leave.id}>
-                    <td>
-                      <strong>
-                        {leave.employee_name}
-                      </strong>
-                    </td>
-
-                    <td>{leave.leave_type}</td>
-
-                    <td>
-                      {formatDate(leave.start_date)}
-                    </td>
-
-                    <td>
-                      {formatDate(leave.end_date)}
-                    </td>
-
-                    <td>{leave.total_days}</td>
-
-                    <td className="reason-cell">
-                      {leave.reason}
-                    </td>
-
-                    <td>
-                      <span
-                        className={getStatusClass(
-                          leave.status
-                        )}
-                      >
-                        {leave.status}
-                      </span>
-                    </td>
-
-                    <td className="comment-cell">
-                      {leave.manager_comment || "-"}
-                    </td>
-
-                    <td>
-                      {leave.status === "PENDING" ? (
-                        <div className="action-buttons">
-
-                          <button
-                            type="button"
-                            className="approve-button"
-                            disabled={
-                              actionLoading === leave.id
-                            }
-                            onClick={() =>
-                              handleApprove(leave)
-                            }
-                          >
-                            {actionLoading === leave.id
-                              ? "..."
-                              : "Approve"}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="reject-button"
-                            disabled={
-                              actionLoading === leave.id
-                            }
-                            onClick={() =>
-                              handleReject(leave)
-                            }
-                          >
-                            Reject
-                          </button>
-
-                        </div>
-                      ) : (
-                        <span className="no-action">
-                          -
-                        </span>
-                      )}
-                    </td>
+          {loading ? (
+            <div className="manager-request-state">
+              Loading leave requests...
+            </div>
+          ) : leaves.length === 0 ? (
+            <div className="manager-request-state">
+              <h2>No requests found</h2>
+              <p>No leave requests match the selected filters.</p>
+            </div>
+          ) : (
+            <div className="manager-table-wrapper">
+              <table className="manager-table">
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Type</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Days</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Manager Comment</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {leaves.map((leave) => (
+                    <tr key={leave.id}>
+                      <td>
+                        <strong>{leave.employee_name}</strong>
+                      </td>
+                      <td>{leave.leave_type}</td>
+                      <td>{formatDate(leave.start_date)}</td>
+                      <td>{formatDate(leave.end_date)}</td>
+                      <td>{leave.total_days}</td>
+                      <td className="reason-cell">{leave.reason}</td>
+                      <td>
+                        <span className={getStatusBadgeClass(leave.status)}>
+                          {leave.status}
+                        </span>
+                      </td>
+                      <td className="comment-cell">
+                        {leave.manager_comment || "-"}
+                      </td>
+                      <td>
+                        {leave.status === "PENDING" ? (
+                          <div className="action-buttons">
+                            <button
+                              type="button"
+                              className="approve-button"
+                              onClick={() => openReviewModal(leave, "APPROVE")}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="reject-button"
+                              onClick={() => openReviewModal(leave, "REJECT")}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="no-action">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-        {!loading && totalCount > 0 && (
-          <div className="pagination-bar">
+          {!loading && pagination.count > 0 && (
+            <div className="pagination-bar">
+              <button
+                type="button"
+                disabled={!pagination.hasPrevious}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Previous
+              </button>
 
-            <button
-              type="button"
-              disabled={page === 1}
-              onClick={() =>
-                setPage((current) => current - 1)
-              }
-            >
-              Previous
-            </button>
+              <span>
+                Page {page} of {totalPages} ({pagination.count} total)
+              </span>
 
-            <span>
-              Page {page}
-            </span>
-
-            <button
-              type="button"
-              disabled={leaves.length < 10}
-              onClick={() =>
-                setPage((current) => current + 1)
-              }
-            >
-              Next
-            </button>
-
-          </div>
-        )}
-
+              <button
+                type="button"
+                disabled={!pagination.hasNext}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {reviewModal && (
+        <div
+          className="review-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+        >
+          <div className="review-modal">
+            <h2 id="review-modal-title">
+              {reviewModal.mode === "APPROVE"
+                ? "Approve Leave Request"
+                : "Reject Leave Request"}
+            </h2>
+
+            <div className="review-modal-summary">
+              <div>
+                <strong>{reviewModal.leave.employee_name}</strong> —{" "}
+                {reviewModal.leave.leave_type} ({reviewModal.leave.total_days}{" "}
+                {reviewModal.leave.total_days === 1 ? "day" : "days"})
+              </div>
+              <div>
+                {formatDate(reviewModal.leave.start_date)} to{" "}
+                {formatDate(reviewModal.leave.end_date)}
+              </div>
+              <div className="review-modal-reason">
+                Reason: {reviewModal.leave.reason}
+              </div>
+            </div>
+
+            <form onSubmit={handleReviewSubmit}>
+              <div className="review-modal-field">
+                <label htmlFor="manager-comment">
+                  {reviewModal.mode === "APPROVE"
+                    ? "Manager comment (optional)"
+                    : "Rejection reason (required)"}
+                </label>
+                <textarea
+                  id="manager-comment"
+                  rows="3"
+                  maxLength="500"
+                  placeholder={
+                    reviewModal.mode === "APPROVE"
+                      ? "Add an optional note for the employee..."
+                      : "Explain why this leave request cannot be approved..."
+                  }
+                  value={reviewComment}
+                  onChange={(event) => {
+                    setReviewComment(event.target.value);
+                    setReviewError("");
+                  }}
+                />
+              </div>
+
+              {reviewError && (
+                <div className="review-modal-error">{reviewError}</div>
+              )}
+
+              <div className="review-modal-actions">
+                <button
+                  type="button"
+                  className="modal-cancel-button"
+                  disabled={actionLoading}
+                  onClick={closeReviewModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className={
+                    reviewModal.mode === "APPROVE"
+                      ? "modal-approve-button"
+                      : "modal-reject-button"
+                  }
+                  disabled={actionLoading}
+                >
+                  {actionLoading
+                    ? "Saving..."
+                    : reviewModal.mode === "APPROVE"
+                    ? "Confirm Approval"
+                    : "Confirm Rejection"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

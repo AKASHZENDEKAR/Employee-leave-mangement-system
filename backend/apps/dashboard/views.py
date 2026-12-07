@@ -1,274 +1,189 @@
-from django.utils import timezone
+from collections import defaultdict
+from datetime import date
 
+from django.db.models import Count, Q
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.leaves.models import LeaveRequest
-from apps.leaves.permissions import IsManager
+from apps.leaves.models import (
+    ANNUAL_LEAVE_YEARLY_LIMIT,
+    LeaveRequest,
+    calculate_days_in_year,
+)
+from apps.leaves.permissions import IsEmployee, IsManager
+
+from .serializers import (
+    EmployeeDashboardSerializer,
+    EmployeeLeaveStatisticsResponseSerializer,
+    ManagerDashboardSerializer,
+)
 
 
-# ============================================================
-# EMPLOYEE DASHBOARD
-# ============================================================
+def _calculate_used_annual_days_for_year(leaves_queryset, year: int) -> int:
+    year_start = date(year, 1, 1)
+    year_end = date(year, 12, 31)
+    annual_leaves = leaves_queryset.filter(
+        status=LeaveRequest.Status.APPROVED,
+        leave_type=LeaveRequest.LeaveType.ANNUAL,
+        start_date__lte=year_end,
+        end_date__gte=year_start,
+    ).only("start_date", "end_date")
+
+    return sum(
+        calculate_days_in_year(leave.start_date, leave.end_date, year)
+        for leave in annual_leaves
+    )
+
 
 class EmployeeDashboardView(APIView):
-    """
-    Employee dashboard statistics.
-    """
+    """Employee dashboard statistics for the current calendar year."""
 
-    permission_classes = [
-        IsAuthenticated,
-    ]
+    permission_classes = [IsAuthenticated, IsEmployee]
 
+    @extend_schema(responses=EmployeeDashboardSerializer)
     def get(self, request):
-        employee = request.user
+        current_year = timezone.localdate().year
+        leaves = LeaveRequest.objects.filter(employee=request.user)
 
-        leaves = LeaveRequest.objects.filter(
-            employee=employee
+        counts = leaves.aggregate(
+            approved_leave_requests=Count(
+                "id",
+                filter=Q(status=LeaveRequest.Status.APPROVED),
+            ),
+            pending_leave_requests=Count(
+                "id",
+                filter=Q(status=LeaveRequest.Status.PENDING),
+            ),
         )
 
-        approved_leaves = leaves.filter(
-            status=LeaveRequest.Status.APPROVED
+        used_annual_leave_days = _calculate_used_annual_days_for_year(
+            leaves,
+            current_year,
         )
-
-        pending_leaves = leaves.filter(
-            status=LeaveRequest.Status.PENDING
-        )
-
-        # ----------------------------------------------------
-        # Leave quota
-        # ----------------------------------------------------
-        #
-        # Assignment specifies maximum 20 annual leaves.
-        #
-        # For the dashboard we treat each approved leave
-        # request as one consumed leave from the 20-leave quota.
-        #
-        # This gives:
-        #
-        # 20 total
-        # - 1 approved request
-        # = 19 remaining
-        #
-        # ----------------------------------------------------
-
-        approved_leave_requests = (
-            approved_leaves.count()
-        )
-
         remaining_annual_leave_days = max(
-            20 - approved_leave_requests,
+            ANNUAL_LEAVE_YEARLY_LIMIT - used_annual_leave_days,
             0,
         )
 
-        used_annual_leave_days = (
-            approved_leave_requests
-        )
+        payload = {
+            "remaining_annual_leave_days": remaining_annual_leave_days,
+            "used_annual_leave_days": used_annual_leave_days,
+            "approved_leave_requests": counts["approved_leave_requests"],
+            "pending_leave_requests": counts["pending_leave_requests"],
+        }
+        return Response(EmployeeDashboardSerializer(payload).data)
 
-        return Response(
-            {
-                "remaining_annual_leave_days": (
-                    remaining_annual_leave_days
-                ),
-
-                "used_annual_leave_days": (
-                    used_annual_leave_days
-                ),
-
-                "approved_leave_requests": (
-                    approved_leave_requests
-                ),
-
-                "pending_leave_requests": (
-                    pending_leaves.count()
-                ),
-            }
-        )
-
-
-# ============================================================
-# MANAGER DASHBOARD
-# ============================================================
 
 class ManagerDashboardView(APIView):
-    """
-    Manager dashboard statistics.
-    """
+    """Manager dashboard statistics."""
 
-    permission_classes = [
-        IsAuthenticated,
-        IsManager,
-    ]
+    permission_classes = [IsAuthenticated, IsManager]
 
+    @extend_schema(responses=ManagerDashboardSerializer)
     def get(self, request):
         today = timezone.localdate()
 
-        pending_requests = (
-            LeaveRequest.objects.filter(
-                status=LeaveRequest.Status.PENDING
-            ).count()
-        )
-
-        approved_today = (
-            LeaveRequest.objects.filter(
-                status=LeaveRequest.Status.APPROVED,
-                reviewed_at__date=today,
-            ).count()
-        )
-
-        total_employees = (
-            User.objects.filter(
-                role=User.Role.EMPLOYEE,
-                is_active=True,
-            ).count()
-        )
-
-        return Response(
-            {
-                "pending_requests": (
-                    pending_requests
+        leave_counts = LeaveRequest.objects.aggregate(
+            pending_requests=Count(
+                "id",
+                filter=Q(status=LeaveRequest.Status.PENDING),
+            ),
+            approved_today=Count(
+                "id",
+                filter=Q(
+                    status=LeaveRequest.Status.APPROVED,
+                    reviewed_at__date=today,
                 ),
-
-                "approved_today": (
-                    approved_today
-                ),
-
-                "total_employees": (
-                    total_employees
-                ),
-            }
+            ),
         )
+        total_employees = User.objects.filter(
+            role=User.Role.EMPLOYEE,
+            is_active=True,
+        ).count()
 
+        payload = {
+            "pending_requests": leave_counts["pending_requests"],
+            "approved_today": leave_counts["approved_today"],
+            "total_employees": total_employees,
+        }
+        return Response(ManagerDashboardSerializer(payload).data)
 
-# ============================================================
-# MANAGER - EMPLOYEE LEAVE STATISTICS
-# ============================================================
 
 class EmployeeLeaveStatisticsView(APIView):
-    """
-    Manager-only endpoint.
+    """Manager-only endpoint returning leave statistics for all active employees."""
 
-    Returns leave statistics for every active employee.
-    """
+    permission_classes = [IsAuthenticated, IsManager]
 
-    permission_classes = [
-        IsAuthenticated,
-        IsManager,
-    ]
-
+    @extend_schema(responses=EmployeeLeaveStatisticsResponseSerializer)
     def get(self, request):
-        employees = (
-            User.objects
-            .filter(
-                role=User.Role.EMPLOYEE,
-                is_active=True,
+        current_year = timezone.localdate().year
+        year_start = date(current_year, 1, 1)
+        year_end = date(current_year, 12, 31)
+
+        employees = list(
+            User.objects.filter(role=User.Role.EMPLOYEE, is_active=True)
+            .annotate(
+                approved_requests=Count(
+                    "leave_requests",
+                    filter=Q(leave_requests__status=LeaveRequest.Status.APPROVED),
+                ),
+                pending_requests=Count(
+                    "leave_requests",
+                    filter=Q(leave_requests__status=LeaveRequest.Status.PENDING),
+                ),
+                rejected_requests=Count(
+                    "leave_requests",
+                    filter=Q(leave_requests__status=LeaveRequest.Status.REJECTED),
+                ),
+                cancelled_requests=Count(
+                    "leave_requests",
+                    filter=Q(leave_requests__status=LeaveRequest.Status.CANCELLED),
+                ),
             )
-            .order_by(
-                "first_name",
-                "last_name",
-                "username",
-            )
+            .order_by("first_name", "last_name", "username")
         )
 
+        approved_annual_leaves = LeaveRequest.objects.filter(
+            employee__in=employees,
+            status=LeaveRequest.Status.APPROVED,
+            leave_type=LeaveRequest.LeaveType.ANNUAL,
+            start_date__lte=year_end,
+            end_date__gte=year_start,
+        ).values("employee_id", "start_date", "end_date")
+
+        used_days_by_employee = defaultdict(int)
+        for leave in approved_annual_leaves:
+            used_days_by_employee[leave["employee_id"]] += calculate_days_in_year(
+                leave["start_date"],
+                leave["end_date"],
+                current_year,
+            )
+
         statistics = []
-
         for employee in employees:
-
-            leaves = LeaveRequest.objects.filter(
-                employee=employee
-            )
-
-            approved = leaves.filter(
-                status=LeaveRequest.Status.APPROVED
-            )
-
-            pending = leaves.filter(
-                status=LeaveRequest.Status.PENDING
-            )
-
-            rejected = leaves.filter(
-                status=LeaveRequest.Status.REJECTED
-            )
-
-            cancelled = leaves.filter(
-                status=LeaveRequest.Status.CANCELLED
-            )
-
-            # ------------------------------------------------
-            # Approved leave days
-            # ------------------------------------------------
-
-            used_leave_days = 0
-
-            for leave in approved:
-                days = (
-                    leave.end_date
-                    - leave.start_date
-                ).days + 1
-
-                used_leave_days += days
-
-            remaining_leave_days = max(
-                20 - used_leave_days,
-                0,
-            )
-
-            full_name = (
-                employee
-                .get_full_name()
-                .strip()
-            )
-
-            if not full_name:
-                full_name = employee.username
-
+            used_leave_days = used_days_by_employee[employee.id]
+            remaining_leave_days = max(ANNUAL_LEAVE_YEARLY_LIMIT - used_leave_days, 0)
             statistics.append(
                 {
                     "employee_id": employee.id,
-
-                    "employee_name": (
-                        full_name
-                    ),
-
-                    "username": (
-                        employee.username
-                    ),
-
-                    "email": (
-                        employee.email
-                    ),
-
-                    "remaining_leave_days": (
-                        remaining_leave_days
-                    ),
-
-                    "used_leave_days": (
-                        used_leave_days
-                    ),
-
-                    "approved_requests": (
-                        approved.count()
-                    ),
-
-                    "pending_requests": (
-                        pending.count()
-                    ),
-
-                    "rejected_requests": (
-                        rejected.count()
-                    ),
-
-                    "cancelled_requests": (
-                        cancelled.count()
-                    ),
+                    "employee_name": employee.display_name,
+                    "username": employee.username,
+                    "email": employee.email,
+                    "remaining_leave_days": remaining_leave_days,
+                    "used_leave_days": used_leave_days,
+                    "approved_requests": employee.approved_requests,
+                    "pending_requests": employee.pending_requests,
+                    "rejected_requests": employee.rejected_requests,
+                    "cancelled_requests": employee.cancelled_requests,
                 }
             )
 
-        return Response(
-            {
-                "count": len(statistics),
-                "results": statistics,
-            }
-        )
+        payload = {
+            "count": len(statistics),
+            "results": statistics,
+        }
+        return Response(EmployeeLeaveStatisticsResponseSerializer(payload).data)

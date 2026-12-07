@@ -1,37 +1,31 @@
 import { useState } from "react";
-import {
-  Link,
-  Navigate,
-  useNavigate,
-} from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
+import { useAuth } from "../../context/authContext";
 import AuthLayout from "../../layouts/AuthLayout";
-import { useAuth } from "../../context/AuthContext";
-
+import { getApiErrorMessage } from "../../utils/helpers";
 import "./AuthPages.css";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, login } = useAuth();
 
   const [form, setForm] = useState({
     username: "",
     password: "",
   });
-
-  const [showPassword, setShowPassword] =
-    useState(false);
-
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const registrationSuccess = location.state?.registrationSuccess || "";
 
   if (user) {
     return (
       <Navigate
         to={
-          user.role === "MANAGER"
-            ? "/manager/dashboard"
-            : "/employee/dashboard"
+          user.role === "MANAGER" ? "/manager/dashboard" : "/employee/dashboard"
         }
         replace
       />
@@ -39,22 +33,20 @@ function Login() {
   }
 
   const handleChange = (event) => {
-    setForm((previous) => ({
-      ...previous,
-      [event.target.name]: event.target.value,
-    }));
+    const { name, value } = event.target;
+    setForm((previous) => ({ ...previous, [name]: value }));
+    setError("");
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-
     setError("");
 
-    if (!form.username.trim()) {
+    const trimmedUsername = form.username.trim();
+    if (!trimmedUsername) {
       setError("Username is required.");
       return;
     }
-
     if (!form.password) {
       setError("Password is required.");
       return;
@@ -62,21 +54,16 @@ function Login() {
 
     try {
       setLoading(true);
-
-      const loggedInUser = await login(
-        form.username.trim(),
-        form.password
+      const loggedInUser = await login(trimmedUsername, form.password);
+      navigate(
+        loggedInUser.role === "MANAGER"
+          ? "/manager/dashboard"
+          : "/employee/dashboard",
+        { replace: true }
       );
-
-      if (loggedInUser.role === "MANAGER") {
-        navigate("/manager/dashboard");
-      } else {
-        navigate("/employee/dashboard");
-      }
     } catch (errorResponse) {
       setError(
-        errorResponse.response?.data?.detail ||
-          "Invalid username or password."
+        getApiErrorMessage(errorResponse, "Invalid username or password.")
       );
     } finally {
       setLoading(false);
@@ -88,20 +75,16 @@ function Login() {
       <div className="auth-card">
         <div className="auth-header">
           <h2>Welcome back</h2>
-          <p>
-            Sign in to manage your leave requests.
-          </p>
+          <p>Sign in to manage your leave requests.</p>
         </div>
 
-        <form
-          className="auth-form"
-          onSubmit={handleSubmit}
-        >
-          <div className="form-field">
-            <label htmlFor="username">
-              Username
-            </label>
+        {registrationSuccess && (
+          <div className="auth-success">{registrationSuccess}</div>
+        )}
 
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="form-field">
+            <label htmlFor="username">Username</label>
             <input
               id="username"
               name="username"
@@ -115,24 +98,15 @@ function Login() {
 
           <div className="form-field">
             <div className="field-header">
-              <label htmlFor="password">
-                Password
-              </label>
-
-              <Link to="/forgot-password">
-                Forgot password?
-              </Link>
+              <label htmlFor="password">Password</label>
+              <Link to="/forgot-password">Forgot password?</Link>
             </div>
 
             <div className="password-wrapper">
               <input
                 id="password"
                 name="password"
-                type={
-                  showPassword
-                    ? "text"
-                    : "password"
-                }
+                type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 value={form.password}
                 onChange={handleChange}
@@ -142,42 +116,24 @@ function Login() {
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() =>
-                  setShowPassword(
-                    (previous) => !previous
-                  )
-                }
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((previous) => !previous)}
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
           </div>
 
-          {error && (
-            <div className="auth-error">
-              {error}
-            </div>
-          )}
+          {error && <div className="auth-error">{error}</div>}
 
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={loading}
-          >
-            {loading
-              ? "Signing in..."
-              : "Sign in"}
+          <button className="primary-button" type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
         <div className="auth-footer">
-          <span>
-            New employee?
-          </span>
-
-          <Link to="/register">
-            Create an account
-          </Link>
+          <span>New employee?</span>
+          <Link to="/register">Create an account</Link>
         </div>
       </div>
     </AuthLayout>

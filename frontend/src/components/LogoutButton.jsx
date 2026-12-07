@@ -1,17 +1,14 @@
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/authContext";
+import "./LogoutButton.css";
 
 function LogoutButton() {
   const { logout } = useAuth();
-
-  const handleLogout = () => {
-    logout();
-  };
 
   return (
     <button
       type="button"
       className="logout-button"
-      onClick={handleLogout}
+      onClick={logout}
     >
       Logout
     </button>

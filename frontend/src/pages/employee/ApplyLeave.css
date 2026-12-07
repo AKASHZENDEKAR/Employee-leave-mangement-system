@@ -1,7 +1,10 @@
-.apply-leave-page {
+.apply-leave-shell {
   min-height: 100vh;
-  padding: 40px;
   background: #f8fafc;
+}
+
+.apply-leave-page {
+  padding: 40px;
 }
 
 .apply-leave-container {
@@ -13,19 +16,6 @@
   margin-bottom: 28px;
 }
 
-.back-link {
-  display: inline-block;
-  margin-bottom: 18px;
-  color: #4b5563;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.back-link:hover {
-  color: #111827;
-}
-
 .apply-leave-header h1 {
   margin: 0;
   color: #111827;
@@ -33,7 +23,7 @@
 }
 
 .apply-leave-header p {
-  margin-top: 8px;
+  margin: 8px 0 0;
   color: #6b7280;
 }
 
@@ -48,26 +38,26 @@
 .apply-leave-form {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
 }
 
-.form-field {
+.apply-leave-form .form-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.form-field label {
+.apply-leave-form .form-field label {
   color: #111827;
   font-size: 14px;
   font-weight: 600;
 }
 
-.form-field input,
-.form-field select,
-.form-field textarea {
+.apply-leave-form .form-field input,
+.apply-leave-form .form-field select,
+.apply-leave-form .form-field textarea {
   width: 100%;
-  box-sizing: border-box;
+  height: auto;
   padding: 12px 14px;
   border: 1px solid #d1d5db;
   border-radius: 9px;
@@ -78,14 +68,14 @@
   outline: none;
 }
 
-.form-field input:focus,
-.form-field select:focus,
-.form-field textarea:focus {
+.apply-leave-form .form-field input:focus,
+.apply-leave-form .form-field select:focus,
+.apply-leave-form .form-field textarea:focus {
   border-color: #111827;
   box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
 }
 
-.form-field textarea {
+.apply-leave-form .form-field textarea {
   resize: vertical;
   min-height: 140px;
 }
@@ -94,6 +84,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+.duration-preview {
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 14px;
 }
 
 .reason-header {
@@ -118,6 +116,7 @@
   border-radius: 9px;
   background: #fef2f2;
   color: #b91c1c;
+  font-size: 14px;
 }
 
 .submit-success {
@@ -126,6 +125,7 @@
   border-radius: 9px;
   background: #f0fdf4;
   color: #166534;
+  font-size: 14px;
 }
 
 .form-actions {
@@ -161,7 +161,7 @@
   color: #ffffff;
 }
 
-.submit-button:hover {
+.submit-button:hover:not(:disabled) {
   background: #1f2937;
 }
 
@@ -191,6 +191,5 @@
   .submit-button {
     width: 100%;
     text-align: center;
-    box-sizing: border-box;
   }
 }

@@ -19,13 +19,3 @@ class IsEmployee(BasePermission):
             request.user.is_authenticated
             and request.user.role == request.user.Role.EMPLOYEE
         )
-
-
-class IsEmployeeOwner(BasePermission):
-    message = "You can only manage your own leave request."
-
-    def has_object_permission(self, request, view, obj):
-        return (
-            request.user.is_authenticated
-            and obj.employee_id == request.user.id
-        )

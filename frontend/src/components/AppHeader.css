@@ -1,0 +1,129 @@
+.app-topbar {
+  min-height: 76px;
+  padding: 12px 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.app-brand-logo {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.app-brand-text strong {
+  display: block;
+  font-size: 17px;
+  color: #111827;
+}
+
+.app-brand-text span {
+  display: block;
+  margin-top: 2px;
+  color: #9ca3af;
+  font-size: 11px;
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-nav-link {
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: #4b5563;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.app-nav-link:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.app-nav-link.active {
+  background: #111827;
+  color: #ffffff;
+}
+
+.app-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-avatar {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e5e7eb;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.app-profile-info strong {
+  display: block;
+  color: #111827;
+  font-size: 13px;
+}
+
+.app-profile-info span {
+  display: block;
+  margin-top: 2px;
+  color: #9ca3af;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .app-topbar {
+    padding: 12px 20px;
+    flex-wrap: wrap;
+  }
+
+  .app-nav {
+    order: 3;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-profile {
+    gap: 8px;
+  }
+
+  .app-profile-info {
+    display: none;
+  }
+}

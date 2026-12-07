@@ -1,8 +1,27 @@
 import axios from "axios";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://127.0.0.1:8000/api";
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+
+const ACCESS_TOKEN_KEY = "access_token";
+const REFRESH_TOKEN_KEY = "refresh_token";
+
+export const getAccessToken = () => localStorage.getItem(ACCESS_TOKEN_KEY);
+export const getRefreshToken = () => localStorage.getItem(REFRESH_TOKEN_KEY);
+
+export const setTokens = (accessToken, refreshToken) => {
+  if (accessToken) {
+    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  }
+  if (refreshToken) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  }
+};
+
+export const clearTokens = () => {
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+};
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -12,17 +31,12 @@ const api = axios.create({
   },
 });
 
-/*
- * Attach access token to every protected request.
- */
 api.interceptors.request.use(
   (config) => {
-    const accessToken = localStorage.getItem("access_token");
-
+    const accessToken = getAccessToken();
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
-
     return config;
   },
   (error) => Promise.reject(error)
@@ -30,37 +44,24 @@ api.interceptors.request.use(
 
 let refreshPromise = null;
 
-/*
- * Automatically refresh an expired access token once.
- */
 api.interceptors.response.use(
   (response) => response,
-
   async (error) => {
     const originalRequest = error.config;
-
-    const isUnauthorized =
-      error.response?.status === 401;
-
+    const isUnauthorized = error.response?.status === 401;
     const isAuthEndpoint =
       originalRequest?.url?.includes("/auth/login/") ||
+      originalRequest?.url?.includes("/auth/register/") ||
       originalRequest?.url?.includes("/auth/refresh/");
 
-    if (
-      !isUnauthorized ||
-      originalRequest?._retry ||
-      isAuthEndpoint
-    ) {
+    if (!isUnauthorized || originalRequest?._retry || isAuthEndpoint) {
       return Promise.reject(error);
     }
 
-    const refreshToken =
-      localStorage.getItem("refresh_token");
-
+    const refreshToken = getRefreshToken();
     if (!refreshToken) {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("refresh_token");
-
+      clearTokens();
+      window.dispatchEvent(new Event("auth:expired"));
       return Promise.reject(error);
     }
 
@@ -71,9 +72,7 @@ api.interceptors.response.use(
         refreshPromise = axios
           .post(
             `${API_BASE_URL}/auth/refresh/`,
-            {
-              refresh: refreshToken,
-            },
+            { refresh: refreshToken },
             {
               headers: {
                 "Content-Type": "application/json",
@@ -82,24 +81,8 @@ api.interceptors.response.use(
             }
           )
           .then((response) => {
-            const newAccessToken =
-              response.data.access;
-
-            localStorage.setItem(
-              "access_token",
-              newAccessToken
-            );
-
-            /*
-             * SimpleJWT rotation may return a new refresh token.
-             */
-            if (response.data.refresh) {
-              localStorage.setItem(
-                "refresh_token",
-                response.data.refresh
-              );
-            }
-
+            const newAccessToken = response.data.access;
+            setTokens(newAccessToken, response.data.refresh);
             return newAccessToken;
           })
           .finally(() => {
@@ -107,17 +90,12 @@ api.interceptors.response.use(
           });
       }
 
-      const newAccessToken =
-        await refreshPromise;
-
-      originalRequest.headers.Authorization =
-        `Bearer ${newAccessToken}`;
-
+      const newAccessToken = await refreshPromise;
+      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       return api(originalRequest);
     } catch (refreshError) {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("refresh_token");
-
+      clearTokens();
+      window.dispatchEvent(new Event("auth:expired"));
       return Promise.reject(refreshError);
     }
   }

@@ -4,101 +4,11 @@
   color: #111827;
 }
 
-/* ============================================================
-   TOP BAR
-   ============================================================ */
-
-.manager-topbar {
-  height: 76px;
-  padding: 0 42px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.manager-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.manager-brand-logo {
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  background: #111827;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.manager-brand h2 {
-  margin: 0;
-  font-size: 17px;
-  color: #111827;
-}
-
-.manager-brand span {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: #9ca3af;
-}
-
-.manager-profile {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.manager-avatar,
-.employee-mini-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  font-weight: 700;
-}
-
-.manager-avatar {
-  width: 40px;
-  height: 40px;
-  background: #e5e7eb;
-  color: #111827;
-  font-size: 14px;
-}
-
-.manager-profile-info strong {
-  display: block;
-  font-size: 13px;
-  color: #111827;
-}
-
-.manager-profile-info span {
-  display: block;
-  margin-top: 2px;
-  color: #9ca3af;
-  font-size: 11px;
-}
-
-/* ============================================================
-   MAIN
-   ============================================================ */
-
 .manager-main {
   max-width: 1440px;
   margin: 0 auto;
   padding: 42px;
 }
-
-/* ============================================================
-   HERO
-   ============================================================ */
 
 .manager-hero {
   display: flex;
@@ -151,10 +61,6 @@
 .manager-main-action:hover {
   background: #f3f4f6;
 }
-
-/* ============================================================
-   STAT CARDS
-   ============================================================ */
 
 .manager-stat-grid {
   display: grid;
@@ -223,10 +129,6 @@
   font-size: 11px;
 }
 
-/* ============================================================
-   CONTENT GRID
-   ============================================================ */
-
 .manager-content-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(300px, 0.9fr);
@@ -271,10 +173,6 @@
 .manager-panel-link:hover {
   text-decoration: underline;
 }
-
-/* ============================================================
-   RECENT TABLE
-   ============================================================ */
 
 .manager-recent-table-wrapper {
   overflow-x: auto;
@@ -324,9 +222,15 @@
 .employee-mini-avatar {
   width: 34px;
   height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
   background: #f3f4f6;
   color: #374151;
   font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .employee-cell strong {
@@ -354,43 +258,6 @@
   color: #9ca3af;
   font-size: 10px;
 }
-
-/* ============================================================
-   STATUS
-   ============================================================ */
-
-.manager-status {
-  display: inline-flex;
-  padding: 5px 9px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
-
-.manager-status.pending {
-  background: #fff7ed;
-  color: #c2410c;
-}
-
-.manager-status.approved {
-  background: #f0fdf4;
-  color: #15803d;
-}
-
-.manager-status.rejected {
-  background: #fef2f2;
-  color: #b91c1c;
-}
-
-.manager-status.cancelled {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-/* ============================================================
-   QUICK ACTIONS
-   ============================================================ */
 
 .manager-action-list {
   padding: 8px;
@@ -442,14 +309,10 @@
   font-size: 16px !important;
 }
 
-/* ============================================================
-   STATES
-   ============================================================ */
-
 .manager-loading,
 .manager-error {
   max-width: 650px;
-  margin: 100px auto;
+  margin: 80px auto;
   padding: 35px;
   text-align: center;
   background: #ffffff;
@@ -461,6 +324,18 @@
   background: #fef2f2;
   border-color: #fecaca;
   color: #b91c1c;
+}
+
+.manager-error-button {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #111827;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .manager-panel-state {
@@ -484,9 +359,30 @@
   color: #b91c1c;
 }
 
-/* ============================================================
-   RESPONSIVE
-   ============================================================ */
+.dashboard-loader,
+.small-loader {
+  border: 3px solid #e5e7eb;
+  border-top-color: #111827;
+  border-radius: 50%;
+  animation: manager-spin 0.8s linear infinite;
+}
+
+.dashboard-loader {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+}
+
+.small-loader {
+  width: 22px;
+  height: 22px;
+}
+
+@keyframes manager-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 @media (max-width: 1050px) {
   .manager-content-grid {
@@ -495,10 +391,6 @@
 }
 
 @media (max-width: 800px) {
-  .manager-topbar {
-    padding: 0 20px;
-  }
-
   .manager-main {
     padding: 20px;
   }
@@ -511,7 +403,6 @@
   .manager-main-action {
     width: 100%;
     justify-content: center;
-    box-sizing: border-box;
   }
 
   .manager-stat-grid {
@@ -520,64 +411,11 @@
 }
 
 @media (max-width: 600px) {
-  .manager-profile-info {
-    display: none;
-  }
-
   .manager-hero {
     padding: 24px;
   }
 
   .manager-hero h1 {
     font-size: 26px;
-  }
-}
-/* ============================================================
-   LOGOUT BUTTON
-   ============================================================ */
-
-.logout-button {
-  flex-shrink: 0;
-  padding: 9px 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.logout-button:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
-}
-
-.logout-button:active {
-  transform: translateY(1px);
-}
-
-.manager-profile {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-@media (max-width: 600px) {
-  .manager-profile {
-    gap: 8px;
-  }
-
-  .manager-profile-info {
-    display: none;
-  }
-
-  .logout-button {
-    padding: 8px 11px;
-    font-size: 11px;
   }
 }
