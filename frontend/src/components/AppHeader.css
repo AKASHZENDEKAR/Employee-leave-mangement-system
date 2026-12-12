@@ -1,12 +1,16 @@
 .app-topbar {
-  min-height: 76px;
-  padding: 12px 42px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 74px;
+  padding: 12px 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
 }
 
 .app-brand {
@@ -18,56 +22,69 @@
 }
 
 .app-brand-logo {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 11px;
-  background: #111827;
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
   color: #ffffff;
   font-size: 14px;
   font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.25);
   flex-shrink: 0;
 }
 
 .app-brand-text strong {
   display: block;
   font-size: 17px;
-  color: #111827;
+  letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .app-brand-text span {
   display: block;
-  margin-top: 2px;
-  color: #9ca3af;
+  margin-top: 1px;
+  color: var(--text-subtle);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .app-nav {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
 }
 
 .app-nav-link {
-  padding: 8px 14px;
+  padding: 8px 15px;
   border-radius: 8px;
-  color: #4b5563;
+  color: var(--text-muted);
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
-  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .app-nav-link:hover {
-  background: #f3f4f6;
-  color: #111827;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .app-nav-link.active {
-  background: #111827;
-  color: #ffffff;
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--shadow-sm);
 }
 
 .app-profile {
@@ -77,14 +94,15 @@
 }
 
 .app-avatar {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #e5e7eb;
-  color: #111827;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
   font-size: 14px;
   font-weight: 800;
   flex-shrink: 0;
@@ -92,15 +110,23 @@
 
 .app-profile-info strong {
   display: block;
-  color: #111827;
+  color: var(--text);
   font-size: 13px;
+  line-height: 1.25;
 }
 
-.app-profile-info span {
-  display: block;
-  margin-top: 2px;
-  color: #9ca3af;
-  font-size: 11px;
+.app-role-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
 @media (max-width: 900px) {
@@ -112,8 +138,6 @@
   .app-nav {
     order: 3;
     width: 100%;
-    padding-top: 8px;
-    border-top: 1px solid #f1f5f9;
     overflow-x: auto;
   }
 }

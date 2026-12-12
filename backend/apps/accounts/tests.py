@@ -131,3 +131,13 @@ class AccountsAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(after_logout.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_login_supports_case_insensitive_and_trimmed_username(self):
+        response = self.client.post(
+            self.login_url,
+            {"username": "  ALICE  ", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)

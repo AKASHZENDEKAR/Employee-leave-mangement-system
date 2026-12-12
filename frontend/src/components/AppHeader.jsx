@@ -55,7 +55,7 @@ function AppHeader() {
 
         <div className="app-profile-info">
           <strong>{getUserDisplayName(user, isManager ? "Manager" : "Employee")}</strong>
-          <span>{isManager ? "Manager" : "Employee"}</span>
+          <span className="app-role-badge">{isManager ? "Manager" : "Employee"}</span>
         </div>
 
         <LogoutButton />

@@ -32,6 +32,7 @@ function ManagerLeaveRequests() {
   const [statusFilter, setStatusFilter] = useState(
     VALID_STATUSES.has(initialStatus) ? initialStatus : "ALL"
   );
+  const [typeFilter, setTypeFilter] = useState("ALL");
 
   const [page, setPage] = useState(1);
   const [reloadTick, setReloadTick] = useState(0);
@@ -59,6 +60,9 @@ function ManagerLeaveRequests() {
     if (statusFilter !== "ALL") {
       params.status = statusFilter;
     }
+    if (typeFilter !== "ALL") {
+      params.leave_type = typeFilter;
+    }
 
     getAllLeaves(params)
       .then((data) => {
@@ -85,7 +89,22 @@ function ManagerLeaveRequests() {
     return () => {
       active = false;
     };
-  }, [page, appliedSearch, statusFilter, reloadTick]);
+  }, [page, appliedSearch, statusFilter, typeFilter, reloadTick]);
+
+  useEffect(() => {
+    if (!reviewModal) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !actionLoading) {
+        setReviewModal(null);
+        setReviewComment("");
+        setReviewError("");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [reviewModal, actionLoading]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -112,6 +131,13 @@ function ManagerLeaveRequests() {
     setLoading(true);
     setError("");
     setStatusFilter(event.target.value);
+    setPage(1);
+  };
+
+  const handleTypeChange = (event) => {
+    setLoading(true);
+    setError("");
+    setTypeFilter(event.target.value);
     setPage(1);
   };
 
@@ -188,7 +214,7 @@ function ManagerLeaveRequests() {
               ← Back to Dashboard
             </Link>
             <h1>Leave Requests</h1>
-            <p>Review and manage employee leave requests.</p>
+            <p>Search, filter, and review employee leave applications.</p>
           </div>
 
           <div className="manager-filters">
@@ -211,23 +237,54 @@ function ManagerLeaveRequests() {
               )}
             </form>
 
-            <div className="status-filter">
-              <label htmlFor="status-filter">Status</label>
-              <select
-                id="status-filter"
-                value={statusFilter}
-                onChange={handleStatusChange}
-              >
-                <option value="ALL">All</option>
-                <option value="PENDING">Pending</option>
-                <option value="APPROVED">Approved</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+            <div className="manager-dropdowns">
+              <div className="status-filter">
+                <label htmlFor="status-filter">Status</label>
+                <select
+                  id="status-filter"
+                  value={statusFilter}
+                  onChange={handleStatusChange}
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </div>
+
+              <div className="status-filter">
+                <label htmlFor="type-filter">Leave Type</label>
+                <select
+                  id="type-filter"
+                  value={typeFilter}
+                  onChange={handleTypeChange}
+                >
+                  <option value="ALL">All Types</option>
+                  <option value="ANNUAL">Annual</option>
+                  <option value="SICK">Sick</option>
+                  <option value="CASUAL">Casual</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          {error && <div className="manager-request-error">{error}</div>}
+          {error && (
+            <div className="manager-request-error">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="manager-inline-retry"
+                onClick={() => {
+                  setLoading(true);
+                  setReloadTick((tick) => tick + 1);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <div className="manager-request-state">
@@ -260,7 +317,11 @@ function ManagerLeaveRequests() {
                       <td>
                         <strong>{leave.employee_name}</strong>
                       </td>
-                      <td>{leave.leave_type}</td>
+                      <td>
+                        <span className="leave-type-pill">
+                          {leave.leave_type}
+                        </span>
+                      </td>
                       <td>{formatDate(leave.start_date)}</td>
                       <td>{formatDate(leave.end_date)}</td>
                       <td>{leave.total_days}</td>
@@ -334,6 +395,11 @@ function ManagerLeaveRequests() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="review-modal-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeReviewModal();
+            }
+          }}
         >
           <div className="review-modal">
             <h2 id="review-modal-title">
@@ -359,11 +425,14 @@ function ManagerLeaveRequests() {
 
             <form onSubmit={handleReviewSubmit}>
               <div className="review-modal-field">
-                <label htmlFor="manager-comment">
-                  {reviewModal.mode === "APPROVE"
-                    ? "Manager comment (optional)"
-                    : "Rejection reason (required)"}
-                </label>
+                <div className="review-modal-label-row">
+                  <label htmlFor="manager-comment">
+                    {reviewModal.mode === "APPROVE"
+                      ? "Manager comment (optional)"
+                      : "Rejection reason (required)"}
+                  </label>
+                  <span>{reviewComment.length}/500</span>
+                </div>
                 <textarea
                   id="manager-comment"
                   rows="3"

@@ -5,6 +5,11 @@ export const getManagerDashboard = async () => {
   return response.data;
 };
 
+export const getEmployeeLeaveStatistics = async () => {
+  const response = await api.get("/dashboard/manager/employee-statistics/");
+  return response.data;
+};
+
 export const getAllLeaves = async (params = {}) => {
   const response = await api.get("/leaves/", { params });
   return response.data;

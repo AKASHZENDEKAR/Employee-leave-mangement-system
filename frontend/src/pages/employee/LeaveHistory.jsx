@@ -17,6 +17,7 @@ function LeaveHistory() {
   const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [error, setError] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterType, setFilterType] = useState("ALL");
   const [page, setPage] = useState(1);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -32,6 +33,9 @@ function LeaveHistory() {
     const params = { page, ordering: "-created_at" };
     if (filterStatus !== "ALL") {
       params.status = filterStatus;
+    }
+    if (filterType !== "ALL") {
+      params.leave_type = filterType;
     }
 
     getLeaves(params)
@@ -59,12 +63,20 @@ function LeaveHistory() {
     return () => {
       active = false;
     };
-  }, [page, filterStatus, reloadTick]);
+  }, [page, filterStatus, filterType, reloadTick]);
 
   const handleFilterChange = (event) => {
     setLoading(true);
     setError("");
     setFilterStatus(event.target.value);
+    setPage(1);
+    setConfirmCancelId(null);
+  };
+
+  const handleTypeChange = (event) => {
+    setLoading(true);
+    setError("");
+    setFilterType(event.target.value);
     setPage(1);
     setConfirmCancelId(null);
   };
@@ -110,28 +122,45 @@ function LeaveHistory() {
                 ← Back to Dashboard
               </Link>
               <h1>Leave History</h1>
-              <p>View and manage your leave requests.</p>
+              <p>View, filter, and manage your leave requests.</p>
             </div>
 
             <Link to="/employee/apply-leave" className="apply-leave-button">
-              Apply Leave
+              + Apply Leave
             </Link>
           </div>
 
           <div className="leave-history-toolbar">
-            <div className="filter-group">
-              <label htmlFor="status-filter">Filter by status</label>
-              <select
-                id="status-filter"
-                value={filterStatus}
-                onChange={handleFilterChange}
-              >
-                <option value="ALL">All</option>
-                <option value="PENDING">Pending</option>
-                <option value="APPROVED">Approved</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+            <div className="history-filters-row">
+              <div className="filter-group">
+                <label htmlFor="status-filter">Status</label>
+                <select
+                  id="status-filter"
+                  value={filterStatus}
+                  onChange={handleFilterChange}
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </div>
+
+              <div className="filter-group">
+                <label htmlFor="type-filter">Leave Type</label>
+                <select
+                  id="type-filter"
+                  value={filterType}
+                  onChange={handleTypeChange}
+                >
+                  <option value="ALL">All Types</option>
+                  <option value="ANNUAL">Annual</option>
+                  <option value="SICK">Sick</option>
+                  <option value="CASUAL">Casual</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
             </div>
 
             <div className="request-count">
@@ -139,7 +168,21 @@ function LeaveHistory() {
             </div>
           </div>
 
-          {error && <div className="history-error">{error}</div>}
+          {error && (
+            <div className="history-error">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="history-retry-button"
+                onClick={() => {
+                  setLoading(true);
+                  setReloadTick((tick) => tick + 1);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <div className="history-state">Loading leave history...</div>
@@ -147,9 +190,12 @@ function LeaveHistory() {
             <div className="history-empty">
               <h2>No leave requests found</h2>
               <p>
-                You haven&apos;t submitted any leave requests
+                No leave requests match
                 {filterStatus !== "ALL"
-                  ? ` with ${filterStatus.toLowerCase()} status`
+                  ? ` ${filterStatus.toLowerCase()} status`
+                  : ""}
+                {filterType !== "ALL"
+                  ? `${filterStatus !== "ALL" ? " and" : ""} ${filterType.toLowerCase()} type`
                   : ""}
                 .
               </p>
@@ -175,7 +221,11 @@ function LeaveHistory() {
                 <tbody>
                   {leaves.map((leave) => (
                     <tr key={leave.id}>
-                      <td>{leave.leave_type}</td>
+                      <td>
+                        <span className="leave-type-pill">
+                          {leave.leave_type}
+                        </span>
+                      </td>
                       <td>{formatDate(leave.start_date)}</td>
                       <td>{formatDate(leave.end_date)}</td>
                       <td>{leave.total_days}</td>

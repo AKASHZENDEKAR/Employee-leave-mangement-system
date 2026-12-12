@@ -11,6 +11,13 @@ import {
 } from "../../utils/helpers";
 import "./ApplyLeave.css";
 
+const LEAVE_TYPE_HINTS = {
+  ANNUAL: "Counts toward your 20-day annual leave allowance for the calendar year.",
+  SICK: "Tracked separately for medical rest; does not reduce your 20-day annual leave balance.",
+  CASUAL: "Tracked separately for short personal errands; does not reduce annual leave.",
+  OTHER: "Tracked separately for special leave requests; does not reduce annual leave.",
+};
+
 function ApplyLeave() {
   const navigate = useNavigate();
   const redirectTimerRef = useRef(null);
@@ -154,6 +161,9 @@ function ApplyLeave() {
                   <option value="CASUAL">Casual Leave</option>
                   <option value="OTHER">Other</option>
                 </select>
+                <div className="leave-type-hint">
+                  {LEAVE_TYPE_HINTS[form.leave_type]}
+                </div>
                 {errors.leave_type && (
                   <div className="field-error">{errors.leave_type}</div>
                 )}
@@ -193,8 +203,13 @@ function ApplyLeave() {
 
               {totalDays > 0 && (
                 <div className="duration-preview">
-                  Requested duration: <strong>{totalDays}</strong>{" "}
-                  {totalDays === 1 ? "day" : "days"}
+                  <span>
+                    Selected range: <strong>{form.start_date}</strong> to{" "}
+                    <strong>{form.end_date}</strong>
+                  </span>
+                  <span className="duration-pill">
+                    {totalDays} {totalDays === 1 ? "day" : "days"}
+                  </span>
                 </div>
               )}
 

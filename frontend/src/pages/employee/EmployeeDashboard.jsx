@@ -13,6 +13,9 @@ import {
 } from "../../utils/helpers";
 import "./EmployeeDashboard.css";
 
+const ANNUAL_QUOTA_DAYS = 20;
+const CURRENT_YEAR = new Date().getFullYear();
+
 function EmployeeDashboard() {
   const { user } = useAuth();
 
@@ -22,6 +25,7 @@ function EmployeeDashboard() {
   const [leavesLoading, setLeavesLoading] = useState(true);
   const [error, setError] = useState("");
   const [leavesError, setLeavesError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +72,7 @@ function EmployeeDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   if (loading) {
     return (
@@ -89,13 +93,27 @@ function EmployeeDashboard() {
         <div className="employee-error">
           <h2>Unable to load dashboard</h2>
           <p>{error}</p>
-          <Link to="/login" className="employee-error-button">
-            Return to Login
-          </Link>
+          <div className="employee-error-actions">
+            <button
+              type="button"
+              className="employee-retry-button"
+              onClick={() => setReloadTick((tick) => tick + 1)}
+            >
+              Try Again
+            </button>
+            <Link to="/login" className="employee-error-button">
+              Return to Login
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
+
+  const usedPct = Math.min(
+    100,
+    Math.round((dashboard.used_annual_leave_days / ANNUAL_QUOTA_DAYS) * 100)
+  );
 
   return (
     <div className="employee-dashboard">
@@ -109,9 +127,27 @@ function EmployeeDashboard() {
               {getGreeting()}, {getUserFirstName(user, "Employee")}.
             </h1>
             <p>
-              Manage your leave balance, submit requests, and track your leave
-              activity.
+              Manage your annual leave balance, submit requests, and track
+              approvals in real time.
             </p>
+
+            <div className="employee-hero-quota">
+              <div className="employee-quota-meta">
+                <span>
+                  Annual Leave Balance ({CURRENT_YEAR})
+                </span>
+                <span>
+                  {dashboard.used_annual_leave_days} / {ANNUAL_QUOTA_DAYS} days
+                  used
+                </span>
+              </div>
+              <div className="employee-quota-track">
+                <div
+                  className="employee-quota-fill"
+                  style={{ width: `${usedPct}%` }}
+                />
+              </div>
+            </div>
           </div>
 
           <Link to="/employee/apply-leave" className="employee-main-action">
@@ -122,38 +158,58 @@ function EmployeeDashboard() {
 
         <section className="employee-stat-grid">
           <article className="employee-stat-card remaining-card">
-            <div className="employee-stat-icon">◷</div>
+            <div className="employee-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+            </div>
             <div className="employee-stat-content">
               <span>Remaining Leave</span>
               <strong>{dashboard.remaining_annual_leave_days}</strong>
-              <small>Annual leave days</small>
+              <small>Annual leave days left</small>
             </div>
           </article>
 
           <article className="employee-stat-card used-card">
-            <div className="employee-stat-icon">↗</div>
+            <div className="employee-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
             <div className="employee-stat-content">
               <span>Used Leave</span>
               <strong>{dashboard.used_annual_leave_days}</strong>
-              <small>Annual leave days</small>
+              <small>Approved annual days</small>
             </div>
           </article>
 
           <article className="employee-stat-card approved-card">
-            <div className="employee-stat-icon">✓</div>
+            <div className="employee-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
             <div className="employee-stat-content">
               <span>Approved</span>
               <strong>{dashboard.approved_leave_requests}</strong>
-              <small>Leave requests</small>
+              <small>Total approved requests</small>
             </div>
           </article>
 
           <article className="employee-stat-card pending-card">
-            <div className="employee-stat-icon">⏳</div>
+            <div className="employee-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              </svg>
+            </div>
             <div className="employee-stat-content">
               <span>Pending</span>
               <strong>{dashboard.pending_leave_requests}</strong>
-              <small>Waiting for approval</small>
+              <small>Waiting for review</small>
             </div>
           </article>
         </section>
@@ -163,10 +219,10 @@ function EmployeeDashboard() {
             <div className="employee-panel-header">
               <div>
                 <h2>Recent Leave Requests</h2>
-                <p>Your latest leave activity.</p>
+                <p>Your latest 5 leave applications.</p>
               </div>
               <Link to="/employee/leave-history" className="employee-panel-link">
-                View all
+                View all →
               </Link>
             </div>
 
@@ -203,7 +259,9 @@ function EmployeeDashboard() {
                     {recentLeaves.map((leave) => (
                       <tr key={leave.id}>
                         <td>
-                          <strong>{leave.leave_type}</strong>
+                          <span className="leave-type-pill">
+                            {leave.leave_type}
+                          </span>
                         </td>
                         <td>
                           <div className="employee-dates">
@@ -253,7 +311,7 @@ function EmployeeDashboard() {
                 <div className="employee-action-icon">≡</div>
                 <div>
                   <strong>Leave History</strong>
-                  <span>View and manage your requests</span>
+                  <span>Filter, track, or cancel pending requests</span>
                 </div>
                 <span className="employee-action-arrow">→</span>
               </Link>

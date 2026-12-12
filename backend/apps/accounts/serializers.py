@@ -8,6 +8,18 @@ User = get_user_model()
 
 
 class LoginTokenSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        raw_username = (attrs.get(self.username_field) or "").strip()
+        if raw_username:
+            # Match registration's case-insensitive uniqueness check cleanly at login.
+            matches = list(
+                User.objects.filter(username__iexact=raw_username).values_list(
+                    "username", flat=True
+                )[:2]
+            )
+            attrs[self.username_field] = matches[0] if len(matches) == 1 else raw_username
+        return super().validate(attrs)
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)

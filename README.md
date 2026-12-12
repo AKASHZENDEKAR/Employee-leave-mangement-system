@@ -24,7 +24,7 @@ The system allows employees to apply for leave, track their leave requests, and 
 - [Database](#database)
 - [Environment Configuration](#environment-configuration)
 - [Local Development Setup](#local-development-setup)
-- [Docker Setup](#docker-setup)
+- [Deployment (Render + Neon)](#deployment-render--neon)
 - [Swagger API Documentation](#swagger-api-documentation)
 - [Testing](#testing)
 - [Frontend Build](#frontend-build)
@@ -121,8 +121,7 @@ The project uses JWT authentication, Django REST Framework APIs, PostgreSQL, Rea
 
 - Swagger API documentation
 - Unit tests
-- Docker
-- Docker Compose
+- Render + Neon PostgreSQL deployment config
 - PostgreSQL schema export
 - Environment configuration template
 
@@ -156,10 +155,9 @@ The project uses JWT authentication, Django REST Framework APIs, PostgreSQL, Rea
 
 ## DevOps / Tools
 
-- Docker
-- Docker Compose
-- Git
-- GitHub
+- Render (Web Service + Static Site)
+- Neon PostgreSQL
+- Git / GitHub
 - Swagger / OpenAPI
 - PowerShell
 
@@ -201,13 +199,12 @@ leave-management-system/
 │
 ├── .gitignore
 ├── README.md
-├── docker-compose.yml
+├── render.yaml
 │
 ├── backend/
 │   ├── .env
 │   ├── .env.example
-│   ├── .dockerignore
-│   ├── Dockerfile
+│   ├── build.sh
 │   ├── manage.py
 │   ├── requirements.txt
 │   │
@@ -219,13 +216,13 @@ leave-management-system/
 │   └── config/
 │
 ├── frontend/
-│   ├── .dockerignore
-│   ├── Dockerfile
+│   ├── .env.example
 │   ├── package.json
 │   ├── package-lock.json
 │   └── src/
 │       ├── components/
 │       ├── context/
+│       ├── layouts/
 │       ├── pages/
 │       ├── services/
 │       └── App.jsx
@@ -235,4 +232,5 @@ leave-management-system/
 │
 └── docs/
     └── screenshots/
+```
 

@@ -209,8 +209,13 @@ function Register() {
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
-            {fieldErrors.password && (
+            {fieldErrors.password ? (
               <div className="auth-field-error">{fieldErrors.password}</div>
+            ) : (
+              <div className="auth-field-hint">
+                Use 8+ characters. Avoid common words, numbers only, or parts of
+                your username/email.
+              </div>
             )}
           </div>
 

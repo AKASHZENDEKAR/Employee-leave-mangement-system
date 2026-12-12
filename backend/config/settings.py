@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 
@@ -21,15 +22,22 @@ load_dotenv(BASE_DIR / ".env")
 # SECURITY
 # ============================================================
 
-SECRET_KEY = os.getenv(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-development-only-key",
-)
-
 DEBUG = os.getenv(
     "DJANGO_DEBUG",
     "True",
 ).lower() == "true"
+
+SECRET_KEY = os.getenv(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-development-only-key" if DEBUG else "",
+)
+
+if not DEBUG and (
+    not SECRET_KEY or SECRET_KEY == "django-insecure-development-only-key"
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be set to a secure value when DJANGO_DEBUG is False."
+    )
 
 
 # ============================================================
@@ -156,10 +164,14 @@ if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "300")),
             conn_health_checks=True,
         )
     }
+    # Neon's -pooler runs PgBouncer in transaction mode, which does not support
+    # server-side cursors; default to SSL if the URL omits sslmode.
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+    DATABASES["default"].setdefault("OPTIONS", {}).setdefault("sslmode", "require")
 else:
     DATABASES = {
         "default": {
@@ -334,7 +346,6 @@ SIMPLE_JWT = {
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://leave-management-frontend-9d5r.onrender.com",
 ]
 
 
@@ -371,13 +382,15 @@ DEFAULT_CSRF_TRUSTED_ORIGINS = [
 
 CSRF_TRUSTED_ORIGINS = list(
     dict.fromkeys(
-        DEFAULT_CSRF_TRUSTED_ORIGINS + ENV_CORS_ORIGINS
+        DEFAULT_CSRF_TRUSTED_ORIGINS
+        + ENV_CORS_ORIGINS
+        + ([f"https://{render_hostname}"] if render_hostname else [])
     )
 )
 
 
 # ============================================================
-# RENDER / HTTPS PROXY
+# RENDER / HTTPS PROXY & PRODUCTION SECURITY
 # ============================================================
 
 # Render terminates HTTPS before forwarding requests to Django.
@@ -387,6 +400,13 @@ SECURE_PROXY_SSL_HEADER = (
     "HTTP_X_FORWARDED_PROTO",
     "https",
 )
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # ============================================================

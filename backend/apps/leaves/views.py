@@ -85,8 +85,13 @@ class LeaveRequestViewSet(
         Lock the owning employee first (same lock order as create) and then the leave row.
         Do not select_related('reviewed_by') because PostgreSQL rejects FOR UPDATE on OUTER JOINs.
         """
+        try:
+            leave_pk = int(pk)
+        except (TypeError, ValueError):
+            return None
+
         employee_id = (
-            LeaveRequest.objects.filter(pk=pk)
+            LeaveRequest.objects.filter(pk=leave_pk)
             .values_list("employee_id", flat=True)
             .first()
         )
@@ -97,7 +102,7 @@ class LeaveRequestViewSet(
         return (
             LeaveRequest.objects.select_for_update()
             .select_related("employee")
-            .filter(pk=pk)
+            .filter(pk=leave_pk)
             .first()
         )
 
@@ -137,6 +142,17 @@ class LeaveRequestViewSet(
         review_serializer = LeaveReviewSerializer(data=request.data)
         review_serializer.is_valid(raise_exception=True)
         manager_comment = review_serializer.validated_data["manager_comment"]
+
+        if target_status == LeaveRequest.Status.REJECTED and not manager_comment:
+            return Response(
+                {
+                    "manager_comment": [
+                        "A manager comment is required when rejecting a leave request."
+                    ]
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         action_verb = "approved" if target_status == LeaveRequest.Status.APPROVED else "rejected"
 
         with transaction.atomic():

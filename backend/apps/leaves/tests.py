@@ -259,6 +259,15 @@ class LeaveRequestAPITests(APITestCase):
         )
         self.assertEqual(re_approve.status_code, status.HTTP_400_BAD_REQUEST)
 
+        # Rejecting without a manager comment fails
+        empty_reject = self.client.post(
+            f"/api/leaves/{second.id}/reject/",
+            {"manager_comment": "   "},
+            format="json",
+        )
+        self.assertEqual(empty_reject.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("manager_comment", empty_reject.data)
+
         reject_resp = self.client.post(
             f"/api/leaves/{second.id}/reject/",
             {"manager_comment": "Not approved"},
@@ -267,6 +276,16 @@ class LeaveRequestAPITests(APITestCase):
         self.assertEqual(reject_resp.status_code, status.HTTP_200_OK)
         second.refresh_from_db()
         self.assertEqual(second.status, LeaveRequest.Status.REJECTED)
+
+        # Non-numeric leave ID returns 404 rather than 500
+        self.assertEqual(
+            self.client.post(
+                "/api/leaves/invalid-id/approve/",
+                {},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
 
     def test_employee_cannot_approve_or_cancel_others_or_approved_leave(self):
         leave = LeaveRequest.objects.create(

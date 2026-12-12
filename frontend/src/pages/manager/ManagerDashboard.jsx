@@ -5,6 +5,7 @@ import AppHeader from "../../components/AppHeader";
 import { useAuth } from "../../context/useAuth";
 import {
   getAllLeaves,
+  getEmployeeLeaveStatistics,
   getManagerDashboard,
 } from "../../services/managerService";
 import {
@@ -16,15 +17,22 @@ import {
 } from "../../utils/helpers";
 import "./ManagerDashboard.css";
 
+const ANNUAL_QUOTA_DAYS = 20;
+const CURRENT_YEAR = new Date().getFullYear();
+
 function ManagerDashboard() {
   const { user } = useAuth();
 
   const [dashboard, setDashboard] = useState(null);
   const [recentLeaves, setRecentLeaves] = useState([]);
+  const [teamStats, setTeamStats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [leavesLoading, setLeavesLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [error, setError] = useState("");
   const [leavesError, setLeavesError] = useState("");
+  const [statsError, setStatsError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -32,13 +40,17 @@ function ManagerDashboard() {
     const loadData = async () => {
       setLoading(true);
       setLeavesLoading(true);
+      setStatsLoading(true);
       setError("");
       setLeavesError("");
+      setStatsError("");
 
-      const [dashboardResult, leavesResult] = await Promise.allSettled([
-        getManagerDashboard(),
-        getAllLeaves({ page: 1, ordering: "-created_at" }),
-      ]);
+      const [dashboardResult, leavesResult, statsResult] =
+        await Promise.allSettled([
+          getManagerDashboard(),
+          getAllLeaves({ page: 1, ordering: "-created_at" }),
+          getEmployeeLeaveStatistics(),
+        ]);
 
       if (!active) return;
 
@@ -65,13 +77,25 @@ function ManagerDashboard() {
         );
       }
       setLeavesLoading(false);
+
+      if (statsResult.status === "fulfilled") {
+        setTeamStats(statsResult.value.results || []);
+      } else {
+        setStatsError(
+          getApiErrorMessage(
+            statsResult.reason,
+            "Unable to load employee leave statistics."
+          )
+        );
+      }
+      setStatsLoading(false);
     };
 
     loadData();
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   if (loading) {
     return (
@@ -92,9 +116,18 @@ function ManagerDashboard() {
         <div className="manager-error">
           <h2>Unable to load dashboard</h2>
           <p>{error}</p>
-          <Link to="/login" className="manager-error-button">
-            Return to Login
-          </Link>
+          <div className="manager-error-actions">
+            <button
+              type="button"
+              className="manager-retry-button"
+              onClick={() => setReloadTick((tick) => tick + 1)}
+            >
+              Try Again
+            </button>
+            <Link to="/login" className="manager-error-button">
+              Return to Login
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -112,8 +145,8 @@ function ManagerDashboard() {
               {getGreeting()}, {getUserFirstName(user, "Manager")}.
             </h1>
             <p>
-              Monitor leave activity, review requests, and keep your team moving
-              smoothly.
+              Monitor leave activity, review pending requests, and track team
+              annual leave balances in one place.
             </p>
           </div>
 
@@ -125,7 +158,12 @@ function ManagerDashboard() {
 
         <section className="manager-stat-grid">
           <article className="manager-stat-card pending-card">
-            <div className="manager-stat-icon">⏳</div>
+            <div className="manager-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+            </div>
             <div className="manager-stat-content">
               <span>Pending Requests</span>
               <strong>{dashboard.pending_requests}</strong>
@@ -134,7 +172,11 @@ function ManagerDashboard() {
           </article>
 
           <article className="manager-stat-card approved-card">
-            <div className="manager-stat-icon">✓</div>
+            <div className="manager-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
             <div className="manager-stat-content">
               <span>Approved Today</span>
               <strong>{dashboard.approved_today}</strong>
@@ -143,11 +185,18 @@ function ManagerDashboard() {
           </article>
 
           <article className="manager-stat-card employees-card">
-            <div className="manager-stat-icon">👥</div>
+            <div className="manager-stat-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
             <div className="manager-stat-content">
               <span>Total Employees</span>
               <strong>{dashboard.total_employees}</strong>
-              <small>Active employees</small>
+              <small>Active team members</small>
             </div>
           </article>
         </section>
@@ -163,7 +212,7 @@ function ManagerDashboard() {
                 to="/manager/leave-requests"
                 className="manager-panel-link"
               >
-                View all
+                View all →
               </Link>
             </div>
 
@@ -233,7 +282,7 @@ function ManagerDashboard() {
             <div className="manager-panel-header">
               <div>
                 <h2>Quick Actions</h2>
-                <p>Common manager tasks.</p>
+                <p>Common manager workflows.</p>
               </div>
             </div>
 
@@ -257,12 +306,117 @@ function ManagerDashboard() {
                 <div className="manager-action-icon">⌕</div>
                 <div>
                   <strong>Search All Requests</strong>
-                  <span>Find requests by employee or status</span>
+                  <span>Find requests by employee, type, or status</span>
                 </div>
                 <span className="manager-action-arrow">→</span>
               </Link>
             </div>
           </aside>
+        </section>
+
+        <section className="manager-panel">
+          <div className="manager-panel-header">
+            <div>
+              <h2>Employee Leave Statistics ({CURRENT_YEAR})</h2>
+              <p>
+                Annual leave usage (out of {ANNUAL_QUOTA_DAYS} days) and request
+                breakdown by employee.
+              </p>
+            </div>
+            <span className="manager-count-pill">
+              {teamStats.length} employee{teamStats.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {statsLoading ? (
+            <div className="manager-panel-state">
+              <div className="small-loader" />
+              Loading employee statistics...
+            </div>
+          ) : statsError ? (
+            <div className="manager-panel-state error">{statsError}</div>
+          ) : teamStats.length === 0 ? (
+            <div className="manager-panel-state">
+              <strong>No active employees yet</strong>
+              <span>
+                Registered employees will appear here once they create accounts.
+              </span>
+            </div>
+          ) : (
+            <div className="manager-recent-table-wrapper">
+              <table className="manager-recent-table">
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Annual Leave Usage</th>
+                    <th>Remaining</th>
+                    <th>Approved</th>
+                    <th>Pending</th>
+                    <th>Rejected</th>
+                    <th>Cancelled</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teamStats.map((emp) => {
+                    const pct = Math.min(
+                      100,
+                      Math.round((emp.used_leave_days / ANNUAL_QUOTA_DAYS) * 100)
+                    );
+                    return (
+                      <tr key={emp.employee_id}>
+                        <td>
+                          <div className="employee-cell">
+                            <div className="employee-mini-avatar">
+                              {(emp.employee_name?.[0] || "E").toUpperCase()}
+                            </div>
+                            <div>
+                              <strong>{emp.employee_name}</strong>
+                              <span>{emp.email}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="team-quota-cell">
+                          <div className="team-quota-label">
+                            <strong>{emp.used_leave_days} used</strong>
+                            <span>/ {ANNUAL_QUOTA_DAYS} days</span>
+                          </div>
+                          <div className="team-quota-track">
+                            <div
+                              className="team-quota-fill"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td>
+                          <strong>{emp.remaining_leave_days}</strong> days
+                        </td>
+                        <td>
+                          <span className="stat-chip approved">
+                            {emp.approved_requests}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="stat-chip pending">
+                            {emp.pending_requests}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="stat-chip rejected">
+                            {emp.rejected_requests}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="stat-chip cancelled">
+                            {emp.cancelled_requests}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </main>
     </div>

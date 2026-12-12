@@ -1,44 +1,46 @@
 .apply-leave-shell {
   min-height: 100vh;
-  background: #f8fafc;
+  background: var(--bg);
 }
 
 .apply-leave-page {
-  padding: 40px;
+  padding: 36px 40px 56px;
 }
 
 .apply-leave-container {
-  max-width: 900px;
+  max-width: 820px;
   margin: 0 auto;
 }
 
 .apply-leave-header {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .apply-leave-header h1 {
   margin: 0;
-  color: #111827;
-  font-size: 32px;
+  color: var(--text);
+  font-size: 30px;
+  letter-spacing: -0.02em;
 }
 
 .apply-leave-header p {
-  margin: 8px 0 0;
-  color: #6b7280;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
 .apply-leave-card {
   padding: 32px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
 }
 
 .apply-leave-form {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
 .apply-leave-form .form-field {
@@ -48,8 +50,8 @@
 }
 
 .apply-leave-form .form-field label {
-  color: #111827;
-  font-size: 14px;
+  color: var(--text);
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -59,39 +61,62 @@
   width: 100%;
   height: auto;
   padding: 12px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #111827;
-  font-size: 15px;
-  font-family: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .apply-leave-form .form-field input:focus,
 .apply-leave-form .form-field select:focus,
 .apply-leave-form .form-field textarea:focus {
-  border-color: #111827;
-  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
 }
 
 .apply-leave-form .form-field textarea {
   resize: vertical;
-  min-height: 140px;
+  min-height: 130px;
+}
+
+.leave-type-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
 }
 
 .date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  gap: 18px;
 }
 
 .duration-preview {
-  padding: 10px 14px;
-  border-radius: 9px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: #3730a3;
+  font-size: 13px;
+}
+
+.duration-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .reason-header {
@@ -101,31 +126,32 @@
 }
 
 .reason-header span {
-  color: #9ca3af;
+  color: var(--text-subtle);
   font-size: 12px;
 }
 
 .field-error {
   color: #b91c1c;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .submit-error {
   padding: 12px 14px;
   border: 1px solid #fecaca;
-  border-radius: 9px;
+  border-radius: 10px;
   background: #fef2f2;
   color: #b91c1c;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .submit-success {
   padding: 12px 14px;
   border: 1px solid #bbf7d0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: #f0fdf4;
-  color: #166534;
-  font-size: 14px;
+  color: #15803d;
+  font-size: 13px;
 }
 
 .form-actions {
@@ -133,36 +159,39 @@
   justify-content: flex-end;
   gap: 12px;
   padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .cancel-button,
 .submit-button {
-  padding: 12px 20px;
-  border-radius: 9px;
+  padding: 11px 20px;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .cancel-button {
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  color: #111827;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .cancel-button:hover {
-  background: #f3f4f6;
+  background: var(--surface-muted);
 }
 
 .submit-button {
   border: none;
-  background: #111827;
+  background: var(--brand);
   color: #ffffff;
 }
 
 .submit-button:hover:not(:disabled) {
-  background: #1f2937;
+  background: var(--brand-hover);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
 }
 
 .submit-button:disabled {
